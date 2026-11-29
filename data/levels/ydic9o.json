@@ -1,0 +1,14 @@
+{
+ "id": "ydic9o",
+ "type": "daily",
+ "number": 230,
+ "date": "2026-08-16",
+ "name": "Mini Ladder",
+ "optimal_score": 28,
+ "budget": 9,
+ "map": "~.~...~.~\n~.~.....~\n~.~C..~..\n..~~~.~.~\n~.....~.~\n~S~....S~\n..~..H~.~\n~.~~~~~..\n~.~CC...~\n~.....~.~\n~.~...~.~",
+ "creator": "Ethan M",
+ "description": null,
+ "play_count": 68613,
+ "created_at": 1786471293
+}

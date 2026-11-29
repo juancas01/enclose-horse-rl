@@ -1,0 +1,14 @@
+{
+ "id": "cKJUBi",
+ "type": "daily",
+ "number": 257,
+ "date": "2026-09-12",
+ "name": "Cornered",
+ "optimal_score": 42,
+ "budget": 7,
+ "map": "~.~.~~~.~~~\n.C~...~..C.\n~.~~~.~.~~~\n~.........~\n~~~.~~~.~.~\n.....H~...~\n~.~~~.~~~.~\n..~........\n~~~.~.~~~.~\n~C....~..C.\n~.~~~.~.~~~",
+ "creator": "Ethan M",
+ "description": null,
+ "play_count": 107035,
+ "created_at": 1788629401
+}

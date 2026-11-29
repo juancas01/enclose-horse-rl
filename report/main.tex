@@ -1,0 +1,559 @@
+% Final project paper: Enclose the Horse with deep RL.
+
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage[round]{natbib}  % \citet{key} -> Author (year), \citep{key} -> (Author, year)
+\usepackage[colorlinks=true, linkcolor=blue!50!black, citecolor=blue!50!black,
+            urlcolor=blue!50!black]{hyperref}  % colored link text, no boxes
+
+\graphicspath{{../figures/}}
+
+\newcommand{\towrite}{\textcolor{gray}{\textit{[to write]}}}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\title{Training an RL agent to solve the Enclose.horse daily game}
+\author{Juan Manuel Castillo Saenz\\[2pt]
+        \small Reinforcement Learning - Master in Applied Analytics, Universidad de La Sabana}
+\date{2026-11-29}
+
+\begin{document}
+
+\maketitle
+
+% ============================================================================================
+\begin{abstract}
+Enclose.horse is a daily browser puzzle in which the player places a limited number of walls on a grid to enclose a horse in the largest possible area.
+Because an exact solver finds the optimal layout of any level, an agent's solutions can be measured exactly against the optimum.
+We trained a Deep Q-Network (DQN) with a fully convolutional network on generated $8\times8$ maps of grass, water and the horse, and tested it on 500 maps it had never seen.
+We studied how three choices affect the agent's normalized score (0--100): the number of training maps $N$ (10 to 10,000), the ability to remove walls, and a per-step \textit{Improving} reward, with 5 seeds for each of the 16 configurations.
+Generalization depends mostly on $N$: the test score rises from 11.5 with $N = 10$ to $81.9 \pm 1.0$ with $N = 10{,}000$, well above a rollout baseline (34.8), and the gap between training and test maps almost closes, although only 23.6\% of the test maps are solved optimally.
+With the same number of training steps, removing walls lowers the score by 5.5--6.4 points for $N \ge 1{,}000$, most likely because its longer games halve the number of games the agent learns from.
+The \textit{Improving} reward speeds up the start of training but has no clear effect on the final scores.
+\end{abstract}
+
+% ============================================================================================
+\section{Introduction}
+\label{sec:introduction}
+
+In the reinforcement learning (RL) academic landscape, games have been studied extensively as an application over the years.
+Atari video games \citep{mnih2015human}, Go \citep{silver2016mastering}, checkers \citep{samuel1959some} and chess \citep{silver2018general}, among others, have been profoundly impactful in growing and improving the literature.
+Their nature and structure are particularly suited to formulation as Markov decision processes (MDPs) and as such are fertile ground for RL applications and studies.
+
+\href{https://enclose.horse/}{Enclose.horse} \citep{enclosehorse} is a web-based daily game (a unique new level every day) in which the objective is to place walls to enclose a horse in the biggest area possible. 
+A single level is composed of a grid, where the horse is set at a fixed position (Figure~\ref{fig:level326}).
+The grid has grass tiles, on which the horse can move and walls can be placed, and water tiles, which are also fixed for each level and on which walls cannot be placed.
+Walls can be placed and removed at the player's will, up to the level's budget.
+The horse moves up, down, left and right, can't cross water or walls, and escapes if it can reach the edge.
+The score is the number of tiles the horse can reach in the designed enclosure, its own tile included.
+Some levels also have score items, which add to or subtract from the score when inside the enclosure (cherries $+3$, golden apples $+10$ and bees $-5$),
+and portals, which teleport the horse between two linked tiles.
+After the player is confident in their design, they submit it and compare their score against the level's optimal score.
+Levels come in a variety of grid sizes (from $8\times8$ to $23\times23$ in the first 290 daily levels, with budgets from 4 to 30 walls) and of horse, water, score-item and portal positions, which make each level a unique challenge.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.32\linewidth]{report_imgs/Enclose.horse_326_grid_only.png}
+  \hfill
+  \includegraphics[width=0.32\linewidth]{report_imgs/Enclose.horse_326_grid_only_with_walls.png}
+  \hfill
+  \includegraphics[width=0.32\linewidth]{report_imgs/Enclose.horse_326_grid_only_with_walls_optimal.png}
+  \caption{Daily level \#326 of Enclose.horse \citep{enclosehorse}, a
+    $13\times13$ grid with grass (green), water (dark blue) and the horse.
+    Left: before any wall is placed. Middle: walls (gray tiles) enclosing the
+    horse, but not optimally. Right: an optimal enclosure. The enclosed area is
+    shown in yellow.}
+  \label{fig:level326}
+\end{figure}
+
+Described this way, the game is an optimization problem, and it was in fact designed as one \citep{enclosehorseabout}.
+Its page provides a very efficient solver that finds an optimal wall layout for any given level \citep{enclosehorse}.
+This gives a unique opportunity: the agent's ability to solve a new level can be measured exactly against the optimum, and new random levels can be created and solved for training.
+Learning to play, however, is far from trivial, since the number of possibilities is very large, both across levels and within a single one.
+In the first 290 daily levels, the number of ways to place up to the budget's walls on the grass tiles ranges from about $10^{5}$ to $10^{29}$ (median $10^{15}$), 
+and even restricted to $8\times8$ maps of grass and water there are about $10^{20}$ ways to arrange the water and the horse, with typically $10^{8}$ wall layouts each.
+Training an agent that learns to solve any level configuration is therefore a challenging and interesting task.
+
+In this paper, we present an experimental setup in which an agent was trained to generalize to new maps of a simple and limited game configuration
+and tested on maps it had never seen.
+We limited the size to an $8\times8$ grid (the smallest size among the daily levels), included no score items or portals, and trained the agent with a Deep Q-Network (DQN).
+This allowed us to reduce the number of combinations considerably, compare the agent's results across maps and simplify the generation of new maps, while still creating a challenging learning task.
+We tested and compared how increasing the number of different maps seen in training, different action capabilities and reward strategies can affect the agent's learning and its ability to produce a score close to the optimum.
+
+
+% ============================================================================================
+\section{Methodology}
+\label{sec:methodology}
+
+\subsection{The game}
+\label{sec:game}
+
+From the game, we derive the full general rules to be translated into an RL environment.
+\begin{itemize}
+  \setlength{\itemsep}{0pt}  
+  \item The horse's position is fixed: the horse never actually moves.
+  \item The horse can reach every tile it could get to by moving up, down, left and right.
+  \item The horse cannot pass through water tiles or walls.
+  \item The horse escapes if it can reach the edge of the grid.
+  \item Walls can only be placed on grass tiles.
+  \item Placing a wall expends the budget and removing a wall replenishes it.
+  \item The player can only place as many walls as the level's budget.
+  \item The player chooses when to end the game.
+  \item The score is the number of tiles the horse can reach, its own tile included.
+  \item If the horse escapes, the score is 0.
+  \item Enclosing a score item adds or subtracts its value: cherries ($+3$), golden apples ($+10$) and bees ($-5$).
+  \item Portals are connected non-adjacent tiles that allow the horse to reach connected areas.
+\end{itemize}
+
+Raw scores cannot be compared or aggregated across levels, since the optimal score varies greatly from level to level and can even be negative (due to bees, which reduce the score).
+This motivates a normalized score (0--100), which measures any solution against the level's optimum and also gives the agent similar rewards on every level, based on how close it gets to the optimum.
+The normalized score is calculated as:
+\[
+  \text{normalized score} =
+  \begin{cases}
+    100 \times \dfrac{\text{current score} - \text{worst score}}{\text{best score} - \text{worst score}}
+      & \text{if the horse is enclosed,}\\[10pt]
+    0 & \text{if the horse escapes.}
+  \end{cases}
+\]
+Here, the worst score is the lowest score of any layout that encloses the horse, and the best score is the score of the optimal layout.
+For levels without bees, this calculation is (in most cases) trivial, since the worst possible score is enclosing the horse at its own position (a score of 1).
+
+In our experiments, we did not include score items or portals, since they greatly increase the complexity and the number of possible levels.
+
+Using the game site's own resources, we ported a solver that allows us to calculate the optimal layout.
+It encodes the puzzle as an Answer Set Programming (ASP) problem, solved with clingo \citep{gebser2019multishot}.
+We validated our solver against the site's first 290 daily levels: it reproduces the published optimal score of every one.
+We then adapted it to create a version that minimizes the score, allowing us to obtain the worst score.
+
+\subsection{Formulation as a Markov decision process}
+\label{sec:mdp}
+
+
+In our experimentation, we tested different configurations for the MDP to understand their effects on learning in our attempt to generalize the agent. 
+We defined two different action spaces and two different rewards.  
+
+\textbf{States} are the combination of three components: the level itself, the position of the walls placed and the steps left. 
+The agent can see all of its components.
+The level refers to the level's map. 
+Given we are using simple levels, 
+the map is composed of the position of the horse and the water tiles.
+The position of the walls placed represents the $x$, $y$ coordinates of the walls placed inside the grid. 
+The steps left are the number of steps (actions) remaining for the agent to perform, and $B$ denotes the level's full budget.
+
+\textbf{Start states} are the set of levels drawn uniformly from the $N$ training maps.
+$N$ is the number of starting levels the agent visits during training. The starting maps are empty (no placed walls) and have their full budget $B$ and all the episode's steps left.
+
+\textbf{Actions} are the set of all positions where walls can be placed or removed.
+The actions are represented by the $x$, $y$ coordinates of a tile.
+We defined two different action spaces and compared their results:
+\begin{itemize}
+  \setlength{\itemsep}{0pt} 
+  \item \textit{Place only:} the agent can only place walls.
+  Each action is an empty grass tile where a wall can be placed.
+  \item \textit{Removing:} the agent can place and remove walls.
+  Each action is an empty grass tile where a wall can be placed, or a tile with a wall.
+  The action removes the wall if one already exists at that position.
+  No more than $B$ walls can be placed at a time.
+\end{itemize}
+
+\textbf{Action masking} was used to define the possible actions given a state ($A(s)$).
+Action masking varied depending on the action space.
+\textit{Place only} limited the possible actions to empty grass tiles.
+\textit{Removing} limited the possible actions to empty grass tiles (while fewer than $B$ walls are placed) and tiles with a wall.
+We did not allow the agent to take invalid actions, but if at any point one was taken, the environment would end the episode with a reward of $-10$.
+The agent also used a second mask: while the horse can still escape, new walls can only go on tiles the horse can reach, since a wall anywhere else does not change where the horse can go.
+
+\textbf{Transitions} are completely deterministic.
+
+\textbf{Episode end} is reached after the last step, when no steps are left.
+Unlike the game, there is no submit action, so every episode has a fixed length:
+\begin{itemize}
+  \setlength{\itemsep}{0pt} 
+  \item \textit{Place only:} the episode lasts $B$ steps, so exactly $B$ walls are placed.
+  \item \textit{Removing:} the episode lasts $B + 2K$ steps, with $K = \lfloor B/2 \rfloor$.
+  The constant 2 keeps the number of extra steps even: each removed wall needs a later step to place it back, and since every optimal layout uses all $B$ walls, an odd number of extra steps would make the optimum unreachable.
+  An agent that finishes early spends its spare steps removing a wall and placing it back.
+\end{itemize}
+
+\textbf{Rewards} use the normalized scoring discussed before. We tested two different reward scenarios.
+\begin{itemize}
+  \setlength{\itemsep}{0pt}
+  \item \textit{End of game:} rewards are given at the end of the episode after the last step.
+  If the horse can escape, the reward is $-10$; otherwise the reward is the normalized score.
+  We chose $-10$ instead of 0 because the worst enclosure already has a normalized score of 0: with 0 for an escape, 
+  letting the horse escape would be as good as the worst enclosure.
+  \item \textit{Improving:} rewards are given at each step, and the reward value is the change (which can be negative) in the layout's value from the current state to the next, where the value is what the \textit{End of game} reward would give that layout: its normalized score if the horse is enclosed, or $-10$ if it can escape.
+  Since the horse always starts not enclosed (a value of $-10$), the rewards of an episode add up to the \textit{End of game} reward plus 10.
+  Both rewards therefore rank every episode the same way and have the same best layouts; only the moment the agent receives the signal changes.
+  This is potential-based shaping with the layout's value as the potential \citep{ng1999policy}.
+\end{itemize}
+
+\textbf{Discount} was set to $\gamma = 1$, so a reward counts the same no matter when it is received.
+Every episode has a fixed and short length ($B$ or $B + 2K$ steps), so the return is always finite and there is no need to discount it.
+% In the \textit{End of game} scenario the reward is sparse: it only comes after the last step, so discounting would not change which layout is best; it would only shrink the signal that reaches the first walls (with $\gamma = 0.9$, to $0.9^{9} \approx 0.39$ of its value on a budget of 10).
+% The \textit{Improving} reward also needs $\gamma = 1$: only then do its rewards add up to the \textit{End of game} reward plus 10.
+% With $\gamma < 1$, potential-based shaping would instead be $\gamma\, v(s') - v(s)$, where $v$ is the layout's value \citep{ng1999policy}.
+
+Combining the two action spaces with the two rewards gives four MDPs, 
+all of which we trained and compared: \textit{Place only} with \textit{End of game} (which we call \emph{plain}), \textit{Place only} with \textit{Improving} (\emph{improvement}), \textit{Removing} with \textit{End of game} (\emph{removal}), and \textit{Removing} with \textit{Improving} (\emph{removal + improvement}).
+
+A custom Gymnasium environment \citep{towers2024gymnasium} was designed to implement the MDP described above.
+It passes Gymnasium's environment checks and was tested against a set of levels: placing the solver's optimal walls gives a reward of 100 on every map we generated (Section~\ref{sec:maps}), and the \textit{Improving} rewards add up to the \textit{End of game} reward plus 10 (checked on 3,000 episodes).
+
+
+\subsection{Generated maps}
+\label{sec:maps}
+
+As of 2026-11-26, the game's site had a repertoire of 332 daily levels. At the moment of experimentation, we collected the 290 then available.
+There are also community-created levels, but those are usually very irregular (very large grids, many score items and portals, or uneven water placement).
+Most daily levels are larger than $9\times9$: only 4 of the 290 we collected are $9\times9$ or smaller, and only one of those has no score items.
+Since we chose simple levels, and needed many of them to train the agent on some and test it on others, we had to generate our own maps with that configuration.
+For this purpose, we built a random generator that draws water tiles on the grid, and then checks each map's quality.
+
+
+A generated map is made from a fixed $8\times8$ grid and contains only grass, water and the horse.
+The map's budget is drawn uniformly from 4--10 walls.
+The share of water tiles is drawn uniformly from 15--45\% of the 64 tiles.
+Then the style in which the water is placed is drawn at random; both styles imitate the look of the daily levels.
+\textit{Pieces} style is picked 70\% of the time.
+The generator drops small water shapes at random spots: single tiles, lines of 2--4 tiles, L, T and S shapes, and $2\times2$ or $2\times3$ rectangles, each in any rotation.
+A shape that would touch existing water side by side is skipped.
+\textit{Blobs} style is picked 30\% of the time.
+The generator fills the grid with random numbers and smooths them a random number of times (0--3). 
+Each pass replaces every tile with the average of its $3\times3$ neighborhood.
+The highest-valued tiles then become water, as many as the share requires.
+Figure~\ref{fig:water-styles} shows examples of the two styles.
+The horse is then set on a random grass tile, never on the edge of the grid, where it could never be enclosed.
+
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{generator/report-water-styles.pdf}
+  \caption{The generator's two water styles, on four of the $8\times8$ training maps.
+    \textit{Pieces}: small water shapes (single tiles, lines, L, T and S shapes, small
+    rectangles) kept apart by grass. \textit{Blobs}: smoothed random noise, which gives
+    irregular shapes that can join into larger areas.}
+  \label{fig:water-styles}
+\end{figure}
+
+
+Not every generated map is a good puzzle, so each candidate map is checked and kept only if:
+\begin{enumerate}
+  \setlength{\itemsep}{0pt}
+  \item The horse can escape when no walls are placed (it is not already enclosed by water).
+  \item The solver proves the optimum, and reaching it requires the map's whole budget, so every wall counts; the episode end in Section~\ref{sec:mdp} relies on this.
+  \item The solver proves the worst score, and it is below the optimum, so the normalized score is defined.
+  \item It falls inside ranges measured on the real levels (the middle 90\% of their values): water per quadrant, size of the water pieces, optimum per grass tile, and optimal walls touching water and the border.
+  In plain words: no big lakes, no maps solved by boxing the horse in, and no maps solved by fencing along the edge.
+  \item It is not a copy of another map, rotations and mirrors included.
+\end{enumerate}
+
+We produced an unfiltered set of 103,706 maps, of which we kept 10,700 (about 10\%).
+Of these, 10,000 were used for training, 200 for validation and 500 for testing; no map is shared between these sets, even rotated or mirrored.
+Training on $N$ maps uses the first $N$ of the training pool, so smaller training sets are part of larger ones.
+Figure~\ref{fig:maps} shows examples from each set.
+
+On the 500 test maps, budgets have a median of 7 walls and optimal scores range from 10 to 27 (median 16).
+The worst enclosure scores 1 on every map (the horse boxed in on its own tile), so the normalized score is simply $100 \times (\text{score} - 1) / (\text{optimum} - 1)$.
+The maps are hard to solve by chance: random play encloses the horse in only 1.2\% of games.
+
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{generator/report-splits.pdf}
+  \caption{Generated $8\times8$ maps from the training (top), validation (middle) and test
+    (bottom) sets, four of each, chosen at random. Each map shows its optimal walls (gray) and
+    the area they enclose (yellow), with its budget and optimal score above it. No map appears
+    in more than one set, even rotated or mirrored.}
+  \label{fig:maps}
+\end{figure}
+
+\subsection{Agent and baselines}
+\label{sec:agent}
+
+The agent is a Deep Q-Network (DQN) \citep{mnih2015human}.
+Tabular methods do not suit this problem: the number of possible maps alone (around $10^{20}$, each with many wall layouts) is far too large for a table, so we opted for a function approximation method instead.
+DQN is well suited to this problem for four reasons.
+First, the action space is discrete and small: each action places (or removes) a wall on one tile, 
+and DQN estimates a value for every action and selects the highest.
+Second, the test maps are never seen during training;
+a neural network approximates the action values and generalizes what it learns across boards and maps, which a table cannot do.
+Third, large enclosures are rare during exploration, and the replay buffer stores them so they can be reused many times during training.
+Finally, with the \textit{End of game} reward the signal only arrives after the last step, and the bootstrapped target carries it back to the earlier walls, so the agent learns whether each placement contributed to the final score.
+
+
+Our implementation follows the DQN examples of the course, written in PyTorch \citep{paszke2019pytorch}.
+The agent stores its transitions in a replay buffer and learns from random mini-batches of them.
+Each update moves $Q(s,a)$ towards the target $r + \gamma \max_{a'} Q_{\text{target}}(s',a')$, where $Q_{\text{target}}$ is a copy of the network updated every 500 steps.
+Actions are chosen with $\varepsilon$-greedy exploration.
+We made two changes to the standard algorithm.
+First, the action masks of Section~\ref{sec:mdp} apply everywhere: exploration picks a random valid action, the greedy choice takes the best valid action, and the maximum in the target only considers valid actions in $s'$; otherwise, the values of actions that can never be taken would leak into the estimates.
+Second, $\gamma = 1$, as discussed in Section~\ref{sec:mdp}.
+Table~\ref{tab:settings} lists the settings, the same in all four setups.
+
+The network receives the state as a stack of $8\times8$ layers.
+Four layers mark the tiles of each type (grass, wall, water and horse), one marks the tiles that belong to the map, one holds the walls left, and one marks the tiles the horse can reach.
+With \textit{Removing}, an eighth layer holds the steps left.
+Like the reachable mask, the reachable layer is game knowledge given to the agent: it is computed with the game's rules.
+
+We approximate the action values with a fully convolutional network that outputs one Q-value per tile.
+Three $3\times3$ convolutions (32 filters, ReLU) first extract local features.
+Convolutions only see the tiles around each tile, but whether the horse is enclosed, and how large the enclosure is, depend on the whole board.
+Therefore, a summary of the board (the mean and maximum of each feature over the board, passed through a linear layer) is added to every tile, as in KataGo \citep{wu2019accelerating}.
+Two more $3\times3$ convolutions and a final $1\times1$ convolution then give the Q-value of each tile.
+The network has 41,153 weights (41,441 with the eighth layer).
+Because the same weights compute the value of every tile, what the network learns about a wall in one place carries over to other places and other maps, similar to the per-node Q-values used for combinatorial problems on graphs \citep{khalil2017learning}.
+
+\begin{table}[t]
+  \centering
+  \caption{DQN settings, the same in all four setups.}
+  \label{tab:settings}
+  \begin{tabular}{l p{0.6\linewidth}}
+    \toprule
+    Setting & Value \\
+    \midrule
+    Optimizer & Adam, learning rate $10^{-4}$ \\
+    Loss & Mean squared error, gradient norm clipped at 10 \\
+    Batch size & 64 \\
+    Updates & One every 4 environment steps \\
+    Replay buffer & 40,000 transitions; updates start after 5,000 \\
+    Target network & Copied every 500 steps \\
+    Exploration & $\varepsilon$-greedy, $\varepsilon$ from 1 to 0.05 over the first 200,000 steps \\
+    Discount & $\gamma = 1$ \\
+    Training length & 2,000,000 environment steps \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+We compare the agent with three baselines on the same 500 test maps.
+\textit{Random} places a uniformly random valid wall at every step; it scores 0.1 on average, since it almost never encloses the horse.
+\textit{Rollout} is a variant of level 1 of Nested Monte Carlo Search \citep{cazenave2009nested}: at every step it tries each valid wall, completes the layout at random 10 times (once in the original), and follows the best complete layout found so far.
+It scores 34.8 and lets the horse escape on 10\% of the maps.
+\textit{Optimal} plays the solver's walls and scores 100 by definition.
+Unlike the agent, the rollout baseline plans with the game's rules at decision time: it simulates many layouts before each wall, while the trained agent picks each wall with a single pass of its network.
+
+\subsection{Experimental setup}
+\label{sec:setup}
+
+We set out to answer three questions:
+\begin{enumerate}
+  \setlength{\itemsep}{0pt}
+  \item \textit{How does the number of training maps $N$ affect the agent's ability to generalize?}
+  Broadly, we expected that training on more maps would improve the agent's performance on unseen maps \citep{cobbe2019quantifying}.
+  We aimed to quantify the performance gains as $N$ increases.
+  \item \textit{How does the ability to remove walls affect the agent's performance?}
+  The simplest setup to avoid infinite episodes was to let the agent pick the walls without the ability to correct itself.
+  However, removing walls seemed a relevant opportunity for the agent to correct itself and find better solutions.
+  The number of steps still had to be limited, so that every episode stays finite and of fixed length (Section~\ref{sec:mdp}).
+  \item \textit{How does the \emph{Improving} reward affect the agent's performance?}
+  Similarly, the most direct choice is to reward the agent at the end, as the game does for the player.
+  \textit{Improving} seemed a natural approach to help the agent find good solutions sooner: its rewards add up to the \textit{End of game} reward plus a constant, so the best layouts do not change, 
+  but the agent receives feedback after every wall instead of only at the end.
+  We expected this to matter most when walls can be removed, so we also trained both changes together to see whether they interact.
+\end{enumerate}
+
+With these questions we aimed to see to what degree generalization to unseen maps was achievable with our agent,
+and whether changes to the number of training maps, the action space and the reward could improve such performance.
+
+The experiment grid is as follows: $N = 10, 100, 1{,}000, 10{,}000$ $\times$ 4 setups (plain, removal, improvement, removal + improvement) $\times$ 5 seeds = 80 runs, 2,000,000 steps each. 
+Each setup was trained under the same settings and number of steps. 
+It is important to clarify that the number of steps affects the number of games played, for \textit{Removing} particularly.
+Since \textit{Removing} games take about twice as many steps, the removal setups played fewer games than the \textit{Place only} setups. 
+For this reason, comparisons were also made at an equal number of games played.
+
+Every 20,000 steps the performance is checked: the current network plays the 200 validation maps greedily.
+If the performance (average score) is the best seen so far, a copy of the network is saved.
+After training, this network is the one evaluated on the test maps.
+This procedure keeps the best network found during training, even if the performance decreases later on.
+This network also plays the training maps, to quantify the difference between training and test performance.
+
+A run's score is the chosen network's average normalized score on the 500 test maps.
+We report the mean and standard deviation over the 5 seeds \citep{henderson2018deep}, the optimal rate, the escape rate and the train--test gap to quantify the performance.
+Differences smaller than the spread across seeds (their combined standard deviation) are not treated as meaningful.
+
+All runs were trained on a CPU-only computing server provided by Universidad de La Sabana.
+The runs were executed 28 at a time, each using 2 CPU threads; a single run took between 3 and 6 hours, and all 80 runs finished in about 13.5 hours.
+
+
+% ============================================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Generalization to unseen maps}
+\label{sec:results-generalisation}
+
+
+Figure~\ref{fig:test-vs-N} and Table~\ref{tab:results} summarize the agents' normalized scores.
+As expected, performance on unseen maps improves sharply as the agent trains on more maps: the plain setup scores 11.5 on the test maps with $N = 10$, 49.3 with $N = 100$, 74.0 with $N = 1{,}000$ and 81.9 with $N = 10{,}000$.
+At every $N$, the score on the training maps is higher than on the test maps, but the gap closes quickly: for the plain setup it falls from 60.0 points at $N = 10$ to 11.4 at $N = 1{,}000$ and 0.4 at $N = 10{,}000$.
+With only 10 maps the agent overfits to them: it scores 71.5 on its training maps, but lets the horse escape in 56\% of the test games.
+
+\begin{figure}[!htb]
+  \centering
+  \includegraphics[width=0.9\linewidth]{main_experiment/report-test-vs-N.pdf}
+  \caption{Normalized score against the number of training maps $N$ for the four setups (mean
+    $\pm$ standard deviation over 5 seeds). Solid lines: the 500 test maps. Dotted lines: the
+    training maps (the first 500 for $N \ge 1{,}000$). Dashed lines: the random and rollout
+    baselines on the test maps, and the optimum.}
+  \label{fig:test-vs-N}
+\end{figure}
+
+\begin{table}[!htb]
+  \centering
+  \caption{Normalized score of the chosen networks on the training maps (the first 500 for
+    $N \ge 1{,}000$) and on the 500 test maps (mean $\pm$ standard deviation over 5 seeds),
+    the difference between the two, and the share of test games solved optimally and lost to
+    an escape. The baselines play the same test maps.}
+  \label{tab:results}
+  \small
+  \input{tables/results}
+\end{table}
+
+All setups beat the random baseline at every $N$.
+At $N = 10$ the rollout baseline (34.8) outperforms every setup.
+From $N = 100$ on, every setup scores above the rollout baseline.
+At $N = 10{,}000$ the plain agent reaches $81.9 \pm 1.0$, solves 23.6\% of the test games optimally and lets the horse escape in 4.2\%.
+
+Many of the agent's misses are close to the optimum.
+At $N = 10{,}000$, 58\% of the plain agent's final layouts are optimal or one or two wall moves away from optimal (Table~\ref{tab:closeness}).
+Its misses are often enclosures closed too tight: 43\% of its enclosed, non-optimal layouts have a wall that does not touch the enclosure, so that wall adds nothing to it.
+
+Figure~\ref{fig:examples} shows examples of the three outcomes at $N = 10{,}000$.
+In the optimal games, the agent's walls match the solver's layout.
+In the near misses, a single wall is in the wrong place, and the enclosure is one or two tiles smaller than the optimum.
+In the escapes, the fence is left open and the horse can reach the edge of the grid.
+
+Performance is fairly even across the kinds of test maps, except for the budget: 
+for the plain agent at $N = 10{,}000$, the mean score falls only from 88 with 4 walls to 79 with 10, 
+but the share of optimal games falls from 53\% to 9\%, so with more walls the agent still builds a good enclosure but rarely the best one.
+The share of water makes little difference (a mean score of 81--87 across water ranges), and escapes stay at 3--5\% for every budget.
+
+\begin{figure}[!htb]
+  \centering
+  \includegraphics[width=\linewidth]{main_experiment/report-examples.pdf}
+  \caption{Test games of the plain agent trained on $N = 10{,}000$ maps (one seed), two chosen
+    at random from each outcome: optimal (top), one wall move from optimal (middle) and escape
+    (bottom). Each game shows the agent's layout (left) next to the solver's optimal layout
+    (right). Yellow: the enclosure; brown: the area the horse reaches when it escapes. Crosses:
+    the agent's walls that are not in the optimal layout; circles: the optimal walls the agent
+    missed.}
+  \label{fig:examples}
+\end{figure}
+
+\begin{table}[!htb]
+  \centering
+  \caption{How close the agents trained on $N = 10{,}000$ maps come to the optimum (test maps,
+    5 seeds pooled). Optimal within 1 or 2 moves: the final layout is optimal, or becomes
+    optimal by moving one wall (or up to two walls) to another grass tile. Misses with a spare
+    wall: share of the enclosed, non-optimal layouts with a wall that touches no tile of the
+    enclosure.}
+  \label{tab:closeness}
+  \small
+  \input{tables/closeness}
+\end{table}
+
+\subsection{Effect of removing walls}
+\label{sec:results-removal}
+
+Removing walls lowers the test score once the agent trains on enough maps (Table~\ref{tab:differences}).
+Against plain, removal costs $6.4 \pm 2.3$ points at $N = 1{,}000$ and $5.5 \pm 1.8$ at $N = 10{,}000$, both larger than the seeds' spread, and the cost is similar when the \textit{Improving} reward is also used.
+At $N = 10$ and $N = 100$ the differences are within the spread.
+At $N = 10{,}000$ the removal agents solve about as many test games optimally as plain (23.2\% against 23.6\%), but let the horse escape twice as often (8.4\% against 4.2\%, Table~\ref{tab:results}).
+
+This cost seems to come from the fixed number of steps rather than from learning worse.
+With \textit{Removing} a game takes about twice as many steps, so in 2,000,000 steps the removal agents play about 142,000 games, against 276,000 for the place-only agents.
+Measured per game (Figure~\ref{fig:learning-curves}, right column), the removal setups learn at least as fast as the place-only ones: their curves rise faster at the start and then stay close to plain's over the games they play.
+
+Table~\ref{tab:removal-use} shows how the agents use removal.
+They take back about 3.5 walls per game (about 4 at $N = 10$).
+At $N = 10{,}000$, about half of the games end with a layout different from the first full one, and more than half of those changes improve the score.
+The first full layout lets the horse escape in about 30\% of the games, and the agents fix three out of four of these by the end.
+In short, the agents build a fence first and then repair it.
+
+Under a fixed number of steps, removal therefore costs more than it gives: the agents learn to correct their layouts, but the extra steps per game halve the number of games they learn from.
+
+\begin{table}[!htb]
+  \centering
+  \caption{Effect of each change on the mean test score, in points (mean $\pm$ the seeds'
+    combined standard deviation, $\sqrt{\mathrm{sd}_1^2 + \mathrm{sd}_2^2}$). In bold:
+    differences larger than that spread.}
+  \label{tab:differences}
+  \small
+  \input{tables/differences}
+\end{table}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth]{main_experiment/report-learning-curves.pdf}
+  \caption{Learning curves: the greedy policy's score on the 200 validation maps every 20,000
+    steps (mean of 5 seeds; the band spans their minimum and maximum). One row per $N$. Left:
+    against environment steps. Right: against games played. With \textit{Removing} a game
+    takes about twice as many steps, so the same 2,000,000 steps give about half as many games.}
+  \label{fig:learning-curves}
+\end{figure}
+
+\begin{table}[!htb]
+  \centering
+  \caption{How the removal agents use removal on the test maps (5 seeds pooled). Removals:
+    walls taken back per game. The first full layout is the layout the first time every wall is
+    down. Final, changed: games whose final layout differs from the first full one; better: of
+    those, the share that ends with a better score. First full, escapes: games where that
+    layout lets the horse escape; fixed: of those, the share fixed by the end. Unused walls:
+    games that end with fewer than $B$ walls.}
+  \label{tab:removal-use}
+  \small
+  \input{tables/removal-use}
+\end{table}
+
+\subsection{Effect of the improving reward}
+\label{sec:results-reward}
+
+The \textit{Improving} reward has no clear effect on the final scores (Table~\ref{tab:differences}).
+Against plain, its effect ranges from $-1.6 \pm 1.7$ to $+1.7 \pm 3.2$ points, never larger than the seeds' spread, and with removal the same holds for $N \ge 100$.
+
+The \textit{Improving} reward does speed up the start of training, mainly with removal (Figure~\ref{fig:learning-curves}, left column).
+Early in training, the removal + improvement curves rise clearly ahead of removal alone for $N \ge 100$, while without removal the two curves stay close.
+With removal, the per-step reward tells the agent at once when taking a wall back opens the enclosure, which the \textit{End of game} reward only shows at the end.
+By 500,000 steps the lead is gone.
+
+The two changes show no clear interaction: the effect of each change is about the same with or without the other.
+
+This suggests that the \textit{Improving} reward makes learning faster but does not make the final agent better: since its rewards add up to the \textit{End of game} reward plus a constant, it changes how fast the agent learns, not what it ends up learning.
+
+% ============================================================================================
+\section{Conclusions}
+\label{sec:conclusions}
+
+The results allow us to address the experimental questions adequately.
+Increasing $N$ proved to be a great factor for the agent's performance and generalization.
+The plain setup's test score rose from 11.5 with $N = 10$ to $81.9 \pm 1.0$ with $N = 10{,}000$, and the gap between training and test maps fell from 60.0 to 0.4 points.
+From $N = 100$ on, every setup scored above the rollout baseline (34.8), but even at $N = 10{,}000$ the plain agent solved only 23.6\% of the test games optimally.
+
+Removing walls did not improve the agent's performance: with the same number of steps, it lowered it by $6.4 \pm 2.3$ points at $N = 1{,}000$ and $5.5 \pm 1.8$ at $N = 10{,}000$.
+At a similar number of games played, removal, both with and without the \textit{Improving} reward, was only as good as plain.
+As stated, it did play fewer games than the setups without it (about 142,000 against 276,000 in 2,000,000 steps).
+Allowing it to play more games could have potentially made it reach the performance of plain.
+
+The \textit{Improving} reward did not show better performance than the plain setup either: its effect ranged from $-1.6 \pm 1.7$ to $+1.7 \pm 3.2$ points.
+It did, however, allow the agent to learn faster at the start of training, mainly when walls can be removed, but by 500,000 steps the lead was gone and in the end it showed no clear difference in the results.
+
+The experimental setup has some clear limitations. The agent only learns to solve very simplified game levels.
+An $8\times8$ grid is extremely small compared to the game's repertoire, whose daily levels go up to $23\times23$.
+Likewise, having no score items or portals greatly limits our claims about generalization to the game's levels.
+Due to time and resource constraints, only 5 different seeds were used, which limits how precise our results are: the test scores' standard deviation across seeds is 1.0--3.3 points.
+The learning curves for $N \ge 1{,}000$ are still rising at 2,000,000 steps (Figure~\ref{fig:learning-curves}), so learning had not converged, and with more resources and time the agent could have still improved its results.
+
+% ============================================================================================
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

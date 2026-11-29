@@ -1,0 +1,14 @@
+{
+ "id": "LUGNsd",
+ "type": "daily",
+ "number": 184,
+ "date": "2026-07-01",
+ "name": "Dry IV",
+ "optimal_score": 25,
+ "budget": 18,
+ "map": "..G......G..\n.G........G.\nG......C...G\n......C.C...\n..SS...C..SS\n.S..S....S..\nS....SH.S...\n...C..SS....\n..C.C.......\nG..C.......G\n.G........G.\n..G......G..",
+ "creator": "Ethan M",
+ "description": null,
+ "play_count": 49848,
+ "created_at": 1781179094
+}

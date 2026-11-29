@@ -1,0 +1,14 @@
+{
+ "id": "X1xLPu",
+ "type": "daily",
+ "number": 150,
+ "date": "2026-05-28",
+ "name": "Mini Tetrominos",
+ "optimal_score": 33,
+ "budget": 10,
+ "map": "~~..~..~~~.\n~~.....~...\n...~.......\n~.~~~......\n.........~~\n...~~~~H.~~\n~~.........\n.~~...~~...\n.....~~...~\n~.........~\n~..~~~~..~~",
+ "creator": "Ethan M",
+ "description": null,
+ "play_count": 54567,
+ "created_at": 1778157510
+}

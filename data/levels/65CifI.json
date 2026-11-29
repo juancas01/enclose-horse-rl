@@ -1,0 +1,14 @@
+{
+ "id": "65CifI",
+ "type": "daily",
+ "number": 223,
+ "date": "2026-08-09",
+ "name": "Symmetrically",
+ "optimal_score": 64,
+ "budget": 12,
+ "map": ".~...~.~..~..\n..S.~...~....\n~..~.....~C.~\n.~....H....~.\n....~...~....\n.C.~.....~..~\n..~.S.~...~..\n.....~.~.....\n~...~...~....\n..~....C..~..\n~S.G.~.~...C~\n.~....~....~.",
+ "creator": "Ethan M",
+ "description": null,
+ "play_count": 60623,
+ "created_at": 1785010166
+}

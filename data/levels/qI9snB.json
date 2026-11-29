@@ -1,0 +1,14 @@
+{
+ "id": "qI9snB",
+ "type": "daily",
+ "number": 212,
+ "date": "2026-07-29",
+ "name": "Mini Tetrominos II",
+ "optimal_score": 26,
+ "budget": 8,
+ "map": "...~~.~.~\n~..~..~.~\n~........\n...~.~~~.\n~~.~H.~.~\n~~.~~...~\n......~.~\n~..~.~~..\n~~.~.~..~",
+ "creator": "Ethan M",
+ "description": null,
+ "play_count": 52984,
+ "created_at": 1784372903
+}

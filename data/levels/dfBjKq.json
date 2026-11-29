@@ -1,0 +1,14 @@
+{
+ "id": "dfBjKq",
+ "type": "daily",
+ "number": 149,
+ "date": "2026-05-27",
+ "name": "Avoidance",
+ "optimal_score": 50,
+ "budget": 7,
+ "map": "~~~~~~1~~~~~~\n~C...~~~C..0~\n~......~....~\n~..1.~.~....~\n~~.~~~S~~~.~~\n0~.~........~\n~~.~.~~~~...~\n~......H~..S~\n~...~~.~~..~~\n~S~~~...~S.~2\n~~~.....~~.~~\n~C....2.....~\n~~~~~~~~~~~~~",
+ "creator": "Ethan M",
+ "description": null,
+ "play_count": 52029,
+ "created_at": 1778156578
+}

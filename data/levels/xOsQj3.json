@@ -1,0 +1,14 @@
+{
+ "id": "xOsQj3",
+ "type": "daily",
+ "number": 227,
+ "date": "2026-08-13",
+ "name": "Tetromino Mountain",
+ "optimal_score": 46,
+ "budget": 12,
+ "map": "......~.......\n.....C~.~C....\n...~.~~.~~.C..\n..~~....~..~..\n.G.~...H...~~.\n....~.~..~.S~.\n..~S~.~~.~~~..\n.~~.~.~S......\n.~..~...~~..~~\n...C.S~.~~...~\n.~S.~~~.C.....\n~~~.......~~~~",
+ "creator": "Ethan M",
+ "description": null,
+ "play_count": 65535,
+ "created_at": 1786134088
+}

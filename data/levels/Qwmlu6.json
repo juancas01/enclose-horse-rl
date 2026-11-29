@@ -1,0 +1,14 @@
+{
+ "id": "Qwmlu6",
+ "type": "daily",
+ "number": 161,
+ "date": "2026-06-08",
+ "name": "Mini Maze",
+ "optimal_score": 24,
+ "budget": 7,
+ "map": "~~.~.~~~.~\n.~.~......\n...C.~.~~~\n~~~~.~S...\n~....~.~.~\n..~S~H.~.~\n.~....~..~\n~..~~~C..~\n~....~~..~\n~~~......~",
+ "creator": "Ethan M",
+ "description": null,
+ "play_count": 51293,
+ "created_at": 1778451546
+}

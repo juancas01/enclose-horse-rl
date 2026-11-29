@@ -1,0 +1,4 @@
+# latexmk settings for the paper: pdflatex + bibtex, outputs in build/ (git-ignored).
+$pdf_mode = 1;
+$out_dir = 'build';
+@default_files = ('main.tex');

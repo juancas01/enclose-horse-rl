@@ -1,0 +1,14 @@
+{
+ "id": "i_Pi0k",
+ "type": "daily",
+ "number": 221,
+ "date": "2026-08-07",
+ "name": "L Maze",
+ "optimal_score": 41,
+ "budget": 9,
+ "map": "..~.......~\n~.~..~~~.~~\n~.~~.~.....\n~......~~~~\n...~~~.~...\n.....~.~.~~\n.~....H...~\n.~~~...~~..\n........~.~\n~...~~~.~.~\n~~....~..~~",
+ "creator": "Ethan M",
+ "description": null,
+ "play_count": 63478,
+ "created_at": 1785009339
+}

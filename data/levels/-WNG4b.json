@@ -1,0 +1,14 @@
+{
+ "id": "-WNG4b",
+ "type": "daily",
+ "number": 62,
+ "date": "2026-03-01",
+ "name": "Unlucky",
+ "optimal_score": 13,
+ "budget": 8,
+ "map": "~~~.~.~~~\n~......S~\n..~..C...\n~.......~\n...S.~.S~\n..S..H...\n~...C...~\n~.....S..\n~~~.~~.~~",
+ "creator": "Shivers",
+ "description": null,
+ "play_count": 86888,
+ "created_at": 1771644657
+}

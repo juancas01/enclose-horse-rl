@@ -1,0 +1,14 @@
+{
+ "id": "6Q5iJw",
+ "type": "daily",
+ "number": 46,
+ "date": "2026-02-13",
+ "name": "Bee Maze",
+ "optimal_score": 43,
+ "budget": 11,
+ "map": "~~.~~..~~.~~\n~...~...~..~\n..~...~...C~\n~.~~.~~~~~.~\n..~.....S~.~\n.....~~~~~..\n~~S~.~H~....\n~~~~.....~..\n.....~~~~~.~\n.C~...~~S..~\n.C~S~....~.~\n..~~~~~~.~.~",
+ "creator": "Shivers",
+ "description": null,
+ "play_count": 76610,
+ "created_at": 1770858556
+}

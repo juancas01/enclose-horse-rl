@@ -1,0 +1,14 @@
+{
+ "id": "kr0tvx",
+ "type": "daily",
+ "number": 282,
+ "date": "2026-10-07",
+ "name": "Orchard Maze",
+ "optimal_score": 61,
+ "budget": 8,
+ "map": "~.~~~.~~~.~~~\n~C..~C.....H~\n~.~.~.~~~~~.~\n..~S..~.....~\n~.~.~.~.~~~.~\n~...~...~....\n~~~.~.~.~.~.~\n......~..C~.~\n~.~.~.~~~.~.~\n~.C.~......S.\n~~~.~.~~~.~~~\n~G.....C~..C.\n~.~~~.~.~.~~~",
+ "creator": "Ethan M",
+ "description": null,
+ "play_count": 104185,
+ "created_at": 1790517069
+}

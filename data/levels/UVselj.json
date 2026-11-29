@@ -1,0 +1,14 @@
+{
+ "id": "UVselj",
+ "type": "daily",
+ "number": 112,
+ "date": "2026-04-20",
+ "name": "Mini Crossword",
+ "optimal_score": 22,
+ "budget": 6,
+ "map": ".~~~......\n.~...C.~.~\n.~.~...~C~\n~~.~~.~~.~\n.......H..\n~~.~~~.~~~\n.~.~......\n.~...~S~..\n.~.~.~~~..\n.~~~......",
+ "creator": "Ethan M",
+ "description": null,
+ "play_count": 72403,
+ "created_at": 1775909574
+}

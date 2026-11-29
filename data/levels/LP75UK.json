@@ -1,0 +1,14 @@
+{
+ "id": "LP75UK",
+ "type": "daily",
+ "number": 287,
+ "date": "2026-10-12",
+ "name": "Dry Tetrominos",
+ "optimal_score": 219,
+ "budget": 30,
+ "map": "......G......\n......G..GG..\n..GGG.G.GG.G.\n...G..G....GG\n...........G.\n.............\n.G....HGG....\nGG.....GG....\nG..G.......GG\n...G..GGGG.G.\n..GG.......G.\n.....GG......\n.....GG......",
+ "creator": "Ethan M",
+ "description": null,
+ "play_count": 90888,
+ "created_at": 1790631856
+}

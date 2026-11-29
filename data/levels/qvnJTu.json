@@ -1,0 +1,14 @@
+{
+ "id": "qvnJTu",
+ "type": "daily",
+ "number": 240,
+ "date": "2026-08-26",
+ "name": "Tetromino Staircase",
+ "optimal_score": 60,
+ "budget": 16,
+ "map": "~~..........\n.~~.........\n............\n~..~C.......\n~~.~~~......\n~...........\n....H~~~~...\n..~~........\n..~~..~..~..\n~C....~.~~~.\n~~...~~...C.\n.~......~~~~",
+ "creator": "Ethan M",
+ "description": null,
+ "play_count": 144506,
+ "created_at": 1787318258
+}
